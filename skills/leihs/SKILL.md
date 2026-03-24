@@ -87,7 +87,9 @@ Returns your user info, scopes, and pool access rights.
 
 ## Admin API
 
-All endpoints need `Accept: application/json` header.
+All endpoints need `Accept: application/json` header. **No CSRF token needed** for admin mutations (unlike inventory API).
+
+The admin API does **NOT** expose models or items — those live in the inventory or legacy service.
 
 ### Discover Pools (Start Here)
 
@@ -96,6 +98,20 @@ curl -s "${LEIHS_URL}/admin/inventory-pools/" \
   -H "Authorization: Token ${LEIHS_TOKEN}" \
   -H "Accept: application/json"
 ```
+
+### Response Format
+
+List responses are wrapped in a key matching the resource name:
+```json
+{"inventory-pools": [...]}
+{"users": [...]}
+{"buildings": [...]}
+{"user-api-tokens": [...]}
+```
+
+Extract with jq: `| jq '.["inventory-pools"]'`
+
+**Note:** User/pool responses may include large base64-encoded avatar images (`img32_url`). Pipe through jq to extract specific fields if bandwidth matters.
 
 ### Quick Reference
 
@@ -110,6 +126,8 @@ curl -s "${LEIHS_URL}/admin/inventory-pools/" \
 | GET | `/admin/users/{id}` | User detail |
 | GET | `/admin/users/{id}/api-tokens/` | User's API tokens |
 | GET | `/admin/groups/` | List groups |
+| POST | `/admin/groups/` | Create group (`{"name": "..."}`) |
+| DELETE | `/admin/groups/{id}` | Delete group (returns 204) |
 | GET | `/admin/buildings/` | List buildings |
 | GET | `/admin/rooms/` | List rooms |
 | GET | `/admin/categories/` | Category tree (nested) |
@@ -117,6 +135,28 @@ curl -s "${LEIHS_URL}/admin/inventory-pools/" \
 | GET | `/admin/inventory-fields/` | Field definitions |
 | GET | `/admin/mail-templates/` | Email templates |
 | GET | `/my/auth-info` | Current user + scopes |
+
+### Write Operations (POST/PUT/DELETE)
+
+Admin mutations work with token auth and **do not require CSRF tokens**:
+
+```bash
+# Create a group
+curl -s -X POST "${LEIHS_URL}/admin/groups/" \
+  -H "Authorization: Token ${LEIHS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  -d '{"name": "New Group", "org_id": "example.org"}'
+
+# Delete a group
+curl -s -X DELETE "${LEIHS_URL}/admin/groups/${GROUP_ID}" \
+  -H "Authorization: Token ${LEIHS_TOKEN}"
+```
+
+**Conventions for writes:**
+- POST to collection endpoint (with trailing slash): `/admin/groups/`
+- DELETE/PUT to resource endpoint (no trailing slash): `/admin/groups/{id}`
+- Always include `Content-Type: application/json` for POST/PUT
 
 ### Example: List Pool Users with Roles
 
@@ -177,7 +217,7 @@ curl -X POST ... -H "x-csrf-token: ${CSRF}"
 - **Models/items on older instances**: Only accessible via legacy `/manage/` (session auth, no token support). Use browser automation as fallback.
 - **Borrow/orders**: GraphQL at `/borrow/graphql` — requires session + CSRF, not token auth.
 - **Procurement**: GraphQL at `/procure/graphql` — session only.
-- **Token expiry**: Defaults vary (30-90 days). Check with `/admin/users/{id}/api-tokens/`.
+- **Token expiry**: Default 90 days. Check with `/admin/users/{id}/api-tokens/`.
 - **Search on admin**: The `search-term` parameter on some admin endpoints may not filter results.
 
 ## Self-Improvement
