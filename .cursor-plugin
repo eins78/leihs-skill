@@ -1,0 +1,11 @@
+{
+  "name": "leihs",
+  "version": "1.0.0",
+  "description": "Leihs equipment lending system API skill",
+  "skills": [
+    {
+      "name": "leihs",
+      "path": "skills/leihs"
+    }
+  ]
+}
